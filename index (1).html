@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maschio o Femmina? 🍼</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍼</text></svg>" />
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --blue-light: #E6F1FB; --blue-mid: #378ADD; --blue-dark: #0C447C; --blue-border: #85B7EB;
+      --pink-light: #FBEAF0; --pink-mid: #D4537E; --pink-dark: #72243E; --pink-border: #ED93B1;
+      --text: #1a1a18; --text-muted: #6b6b68; --surface: #ffffff; --bg: #faf9f6;
+      --border: rgba(0,0,0,0.09); --radius: 12px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 1.5rem 1rem 4rem; }
+    .app { max-width: 480px; margin: 0 auto; }
+    .hero { text-align: center; margin-bottom: 2rem; }
+    .hero-emoji { font-size: 3.5rem; display: block; margin-bottom: 0.75rem; animation: float 3s ease-in-out infinite; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .hero h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+    .hero p { font-size: 0.95rem; color: var(--text-muted); line-height: 1.5; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+    .field-label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+    .name-input { width: 100%; padding: 0.7rem 0.9rem; font-size: 1rem; font-family: inherit; border: 1px solid var(--border); border-radius: 8px; background: #f4f3ef; color: var(--text); outline: none; transition: border-color 0.15s; }
+    .name-input:focus { border-color: #aaa; }
+    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0.5rem 0 1.25rem; }
+    .choice { display: flex; flex-direction: column; align-items: center; padding: 1.25rem 0.75rem; border-radius: var(--radius); border: 2px solid transparent; cursor: pointer; background: transparent; transition: transform 0.15s, background 0.15s, border-color 0.15s; font-family: inherit; }
+    .choice.boy  { background: var(--blue-light); border-color: var(--blue-border); }
+    .choice.girl { background: var(--pink-light); border-color: var(--pink-border); }
+    .choice:hover:not(.selected) { transform: translateY(-3px); }
+    .choice.boy.selected  { background: var(--blue-mid); border-color: var(--blue-dark); }
+    .choice.girl.selected { background: var(--pink-mid); border-color: var(--pink-dark); }
+    .choice-emoji { font-size: 2.25rem; margin-bottom: 0.4rem; line-height: 1; }
+    .choice-text { font-size: 1rem; font-weight: 600; color: var(--text); transition: color 0.15s; }
+    .choice.selected .choice-text { color: #fff; }
+    .submit-btn { width: 100%; padding: 0.8rem; font-size: 1rem; font-weight: 600; font-family: inherit; border: none; border-radius: 8px; cursor: pointer; background: #1a1a18; color: #fff; transition: opacity 0.15s, transform 0.1s; }
+    .submit-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .submit-btn:not(:disabled):hover { opacity: 0.82; }
+    .submit-btn:not(:disabled):active { transform: scale(0.98); }
+    .error-msg { margin-top: 0.75rem; font-size: 0.85rem; color: #c0392b; text-align: center; min-height: 1.2em; }
+    .results { margin-top: 0.5rem; }
+    .results-title { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; text-align: center; margin-bottom: 1rem; }
+    .total-row { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-bottom: 1.25rem; }
+    .total-num { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+    .total-label { font-size: 0.9rem; color: var(--text-muted); }
+    .bars { display: flex; flex-direction: column; gap: 14px; }
+    .empty-msg { text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 1.5rem 0; }
+    .bar-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+    .bar-label { font-size: 0.9rem; font-weight: 600; }
+    .bar-label.boy  { color: var(--blue-dark); }
+    .bar-label.girl { color: var(--pink-dark); }
+    .bar-count { font-size: 0.8rem; color: var(--text-muted); }
+    .bar-track { height: 14px; background: #f0efe9; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+    .bar-fill.boy  { background: var(--blue-mid); }
+    .bar-fill.girl { background: var(--pink-mid); }
+    .voters-wrap { margin-top: 1.75rem; }
+    .voters-heading { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; text-align: center; margin-bottom: 0.75rem; }
+    .voters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 500; animation: popIn 0.25s ease; }
+    @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .chip.boy  { background: var(--blue-light); color: var(--blue-dark); border: 1px solid var(--blue-border); }
+    .chip.girl { background: var(--pink-light); color: var(--pink-dark); border: 1px solid var(--pink-border); }
+    .chip-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .chip.boy  .chip-dot { background: var(--blue-mid); }
+    .chip.girl .chip-dot { background: var(--pink-mid); }
+    .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a1a18; color: #fff; padding: 0.7rem 1.4rem; border-radius: 99px; font-size: 0.9rem; font-weight: 500; transition: transform 0.3s ease; z-index: 100; white-space: nowrap; pointer-events: none; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .confetti { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; overflow: hidden; }
+    .confetti-piece { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 2px; opacity: 0; animation: fall linear forwards; }
+    @keyframes fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
+    @media (max-width: 400px) { .hero h1 { font-size: 1.5rem; } .choice-emoji { font-size: 2rem; } }
+  </style>
+</head>
+<body>
+
+<div class="confetti" id="confetti"></div>
+
+<main class="app">
+  <header class="hero">
+    <span class="hero-emoji">🍼</span>
+    <h1>Maschio o Femmina?</h1>
+    <p>Fai il tuo pronostico e scopri martedì se hai indovinato!</p>
+  </header>
+
+  <section class="card">
+    <label class="field-label" for="nameInput">Il tuo nome</label>
+    <input id="nameInput" class="name-input" type="text" placeholder="es. Nonna Maria" maxlength="30" autocomplete="off" />
+    <div style="margin-top:1rem">
+      <div class="field-label">Il tuo pronostico</div>
+      <div class="choices">
+        <button class="choice boy"  id="btnBoy"  onclick="selectChoice('boy')">
+          <span class="choice-emoji">👦</span>
+          <span class="choice-text">Maschio</span>
+        </button>
+        <button class="choice girl" id="btnGirl" onclick="selectChoice('girl')">
+          <span class="choice-emoji">👧</span>
+          <span class="choice-text">Femmina</span>
+        </button>
+      </div>
+    </div>
+    <button class="submit-btn" id="submitBtn" onclick="castVote()" disabled>Invia pronostico</button>
+    <p class="error-msg" id="errorMsg"></p>
+  </section>
+
+  <section class="results">
+    <h2 class="results-title">I pronostici</h2>
+    <div class="total-row">
+      <span class="total-num" id="totalNum">0</span>
+      <span class="total-label">partecipanti</span>
+    </div>
+    <div class="bars" id="barsContainer">
+      <div class="empty-msg">Ancora nessun voto — sii il primo!</div>
+    </div>
+    <div class="voters-wrap" id="votersWrap" style="display:none">
+      <div class="voters-heading">Chi ha già votato</div>
+      <div class="voters" id="votersList"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCswqu79Rjv7G7GYmveyGpnCTU1AIvjeTM",
+    authDomain: "posso-cambiare-il-nome.firebaseapp.com",
+    databaseURL: "https://posso-cambiare-il-nome-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "posso-cambiare-il-nome",
+    storageBucket: "posso-cambiare-il-nome.firebasestorage.app",
+    messagingSenderId: "946628534120",
+    appId: "1:946628534120:web:2c7cdd7ffe0f1906da80dd",
+    measurementId: "G-BE2QMRJXMK"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const votesRef = db.ref("votes");
+
+  let selectedChoice = null;
+  let toastTimer = null;
+
+  document.getElementById("nameInput").addEventListener("input", updateBtn);
+
+  votesRef.on("value", (snapshot) => {
+    const raw = snapshot.val() || {};
+    renderResults(Object.values(raw));
+  });
+
+  function selectChoice(choice) {
+    selectedChoice = choice;
+    document.getElementById("btnBoy").classList.toggle("selected", choice === "boy");
+    document.getElementById("btnGirl").classList.toggle("selected", choice === "girl");
+    document.getElementById("errorMsg").textContent = "";
+    updateBtn();
+  }
+
+  function updateBtn() {
+    const name = document.getElementById("nameInput").value.trim();
+    document.getElementById("submitBtn").disabled = !selectedChoice || name.length < 1;
+  }
+
+  async function castVote() {
+    const name = document.getElementById("nameInput").value.trim();
+    if (!name || !selectedChoice) return;
+
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.textContent = "Invio...";
+
+    try {
+      const snapshot = await votesRef.get();
+      const raw = snapshot.val() || {};
+      const votes = Object.values(raw);
+      const duplicate = votes.find(v => v.name.toLowerCase() === name.toLowerCase());
+
+      if (duplicate) {
+        document.getElementById("errorMsg").textContent = "Hai già votato, " + name + "!";
+        btn.disabled = false;
+        btn.textContent = "Invia pronostico";
+        return;
+      }
+
+      await votesRef.push({ name, choice: selectedChoice, ts: Date.now() });
+
+      launchConfetti(selectedChoice);
+      showToast(selectedChoice === "boy" ? "👦 Voto per il maschio!" : "👧 Voto per la femmina!");
+
+      document.getElementById("nameInput").value = "";
+      selectedChoice = null;
+      document.getElementById("btnBoy").classList.remove("selected");
+      document.getElementById("btnGirl").classList.remove("selected");
+      document.getElementById("errorMsg").textContent = "";
+    } catch(e) {
+      document.getElementById("errorMsg").textContent = "Errore di connessione. Riprova.";
+    }
+
+    btn.textContent = "Invia pronostico";
+    updateBtn();
+  }
+
+  function renderResults(votes) {
+    const boys  = votes.filter(v => v.choice === "boy");
+    const girls = votes.filter(v => v.choice === "girl");
+    const total = votes.length;
+
+    document.getElementById("totalNum").textContent = total;
+
+    const container  = document.getElementById("barsContainer");
+    const votersWrap = document.getElementById("votersWrap");
+
+    if (total === 0) {
+      container.innerHTML = '<div class="empty-msg">Ancora nessun voto — sii il primo!</div>';
+      votersWrap.style.display = "none";
+      return;
+    }
+
+    const boyPct  = Math.round((boys.length  / total) * 100);
+    const girlPct = Math.round((girls.length / total) * 100);
+
+    container.innerHTML = `
+      <div>
+        <div class="bar-meta">
+          <span class="bar-label boy">👦 Maschio</span>
+          <span class="bar-count">${boys.length} vot${boys.length === 1 ? "o" : "i"} · ${boyPct}%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill boy" style="width:${boyPct}%"></div></div>
+      </div>
+      <div>
+        <div class="bar-meta">
+          <span class="bar-label girl">👧 Femmina</span>
+          <span class="bar-count">${girls.length} vot${girls.length === 1 ? "o" : "i"} · ${girlPct}%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill girl" style="width:${girlPct}%"></div></div>
+      </div>
+    `;
+
+    votersWrap.style.display = "";
+    document.getElementById("votersList").innerHTML = [...votes]
+      .sort((a,b) => b.ts - a.ts)
+      .map(v => `
+        <div class="chip ${v.choice}">
+          <div class="chip-dot"></div>
+          ${escapeHtml(v.name)}
+        </div>`)
+      .join("");
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function launchConfetti(choice) {
+    const colors = choice === "boy"
+      ? ["#378ADD","#85B7EB","#E6F1FB","#fff"]
+      : ["#D4537E","#ED93B1","#FBEAF0","#fff"];
+    const container = document.getElementById("confetti");
+    for (let i = 0; i < 70; i++) {
+      const el = document.createElement("div");
+      el.className = "confetti-piece";
+      el.style.left              = Math.random() * 100 + "vw";
+      el.style.background        = colors[Math.floor(Math.random() * colors.length)];
+      el.style.width             = (8 + Math.random() * 8) + "px";
+      el.style.height            = (10 + Math.random() * 10) + "px";
+      el.style.animationDuration = (1.5 + Math.random() * 2) + "s";
+      el.style.animationDelay    = Math.random() * 0.8 + "s";
+      container.appendChild(el);
+      el.addEventListener("animationend", () => el.remove());
+    }
+  }
+</script>
+</body>
+</html>
